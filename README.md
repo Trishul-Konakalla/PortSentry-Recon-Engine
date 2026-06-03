@@ -1,39 +1,37 @@
 # 🛡️ PortSentry Recon Engine v2.5 & Traffic Sniffer v2.0
 
-An advanced, decoupled network auditing, asynchronous packet stream analysis, and automated local asset discovery suite. Engineered for rapid network reconnaissance, threat vector identification, and live frame monitoring on Windows environments.
+An advanced, multi-threaded network auditing, asynchronous packet stream analysis, and automated local asset discovery suite. Engineered for rapid network reconnaissance, threat vector identification, and live frame monitoring on Windows environments.
 
 Developed by **K. Trishul**.
-
 ---
 
-## 🏗️ System Architecture & Command Mechanics
+## 🔗 Professional Profiles
 
-PortSentry utilizes a decoupled, dual-process architecture designed to provide simultaneous port state auditing and real-time network traffic tracking without performance degradation or thread locks.
-
-### 1. Global CLI Integration Routing (`portsentry.cmd`)
-To simulate the seamless execution environment of industry-standard security tools like Nmap or Metasploit, the architecture includes a native Windows command routing macro (`portsentry.cmd`). 
-
-When configured within the system's Environment Variables path, this file serves as a global operating system alias shortcut. It intercepts calls to `portsentry` from any terminal directory, captures all appended targets and operational profile flags using the native parameter forwarding wildcard (`%*`), and pipes them directly into the Python interpreter backend seamlessly.
-
-### 2. Asynchronous Dual-Terminal Synchronization
-When an active scanning profile (`-sS`, `-V`, `-A`, `-sT100`) is triggered, the core engine dynamically generates an inter-process synchronization file named `current_target.tmp` containing the validated target IP address. 
-
-Simultaneously, the engine utilizes an isolated environment-forking mechanism to invoke PowerShell's process controller, spawning an independent, secondary Command Prompt context dedicated exclusively to running `traffic_sniff.py`. By feeding the script's exact parent folder location natively into the `-WorkingDirectory` parameter, the system avoids nested path escaping bugs entirely. This monitoring module hooks into the network interface adapter using low-level socket routing to track live frames traveling along the wire while the parent window completes its connection sweeps.
-
-### 3. Zero-Input Subnet Discovery Mechanics (`--list`)
-The asset mapping suite completely removes the need for manual network interface configuration tracking. When `--list` is invoked:
-* The tool instantiates a low-level Datagram Socket (`SOCK_DGRAM`) routed toward an external public DNS node (`8.8.8.8`) to capture the active internal Network Interface Card (NIC) IP address dynamically.
-* The system strips the host identifier from the IP string and appends a classless `/24` masking token to dynamically construct the local gateway's Class C subnet scope (e.g., `192.168.1.0/24`).
-* The engine passes this dynamic boundary directly into Scapy's high-speed Packet Engineering Layer to execute an ARP Broadcast Sweep.
-
+* **LinkedIn Network Profile:** [https://www.linkedin.com/in/trishul-konakalla-267b90315/](https://www.linkedin.com/in/trishul-konakalla-267b90315/)
 ---
 
-## ⚡ Feature Capabilities
+## 🏗️ Technical Capabilities & Operational Utilities
 
-* **Automated Asset Inventory:** Maps your immediate local Wi-Fi or router subnet, exposing active node IPs alongside their hardware manufacturer MAC addresses.
-* **Service Banner Fingerprinting:** Executes automated socket-level application hook rules to extract raw banner strings from visible software ports.
-* **Passive Vulnerability Signature Database:** Cross-references open port software versions against known vulnerability vectors (CVEs) to instantly flag critical risks like Authentication Bypasses and Remote Code Execution.
-* **Live Packet Forensics:** The asynchronous sniff terminal tracks live network packet paths (`[TCP] ──[SYN]──>`), decodes raw TCP control flags (`SYN`, `ACK`, `RST`, `FIN`), and structures an *Intelligent Threat Profile Summary* advisory report upon completion.
+PortSentry is structured as a versatile, multi-purpose cybersecurity utility. Below is the comprehensive breakdown of its primary operations and use cases:
+
+### 1. Zero-Input Local Wi-Fi Device Discovery (`--list`)
+The primary feature of the discovery module is mapping your immediate local network environment without requiring any pre-configured layout values:
+* **The Operation:** The tool instantiates a low-level Datagram Socket (`SOCK_DGRAM`) routed toward an external public DNS node (`8.8.8.8`) to capture your machine's active internal Network Interface Card (NIC) IP address dynamically.
+* **The Automation:** It drops the final host octet and attaches a classless `/24` masking token to dynamically construct your local gateway's Class C subnet scope (e.g., `192.168.1.0/24`).
+* **The Output:** It passes this calculated boundary into Scapy's high-speed packet generation framework to execute an Address Resolution Protocol (ARP) Broadcast frame sweep. **It immediately lists the exact IP addresses and hardware MAC address signatures of every device currently connected to your same Wi-Fi router network.**
+
+### 2. Service Banner Fingerprinting (`-V`)
+The engine operates as an active banner-grabbing utility. When targeting a specified host, it establishes explicit application socket layers against open ports. If a service is discovered (such as a web server or database application), PortSentry forces application-specific requests (like `HEAD / HTTP/1.1`) to pull the raw underlying software daemon version numbers directly from the port header.
+
+### 3. Threat Identification & Passive CVE Database Matching (`-A`)
+PortSentry acts as a proactive vulnerability scanner. It includes a built-in signature matching engine loaded with critical CVE indicators (such as authentication bypass bugs and remote code execution vulnerabilities). The moment an active service banner matches a signature within its internal database, the engine flags the port with a high-visibility critical alert warning line.
+
+### 4. Deep Infrastructure Gate Auditing (`-sT100`)
+For comprehensive perimeter checking, the suite offers a deep-probing network profile. Instead of hitting just the default 10 communication gates, it executes an aggressive sequential sweep across the top 100 highest-risk network gateways known to be utilized by hackers or critical enterprise backends.
+
+### 5. Asynchronous Live Packet Forensics (`traffic_sniff.py`)
+When any core scanning profile is initiated, PortSentry creates an inter-process file tracking placeholder (`current_target.tmp`) and instantly forks a separate, independent, and synchronized terminal window running `traffic_sniff.py`. 
+* This module acts as a passive packet analyzer, decoding incoming and outgoing raw TCP control flags (`SYN`, `ACK`, `RST`, `FIN`), tracking live transmission pathways, and outputting an *Intelligent Threat Profile Summary* advisory report on your desktop when the scan ends.
 
 ---
 
