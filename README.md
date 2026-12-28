@@ -36,3 +36,4 @@ pip install -r requirements.txt
 - The packet window is skipped for loopback (`127.x.x.x`) targets.
 - Banners can be missing or misleading, and HTTPS banners are not read.
 - Sleeping or isolated devices may not appear in `--list`.
+- An open port does not confirm which service is running; names are based on the port number.
