@@ -2,7 +2,8 @@ import socket
 import sys
 import os
 import subprocess
-from datetime import datetime
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 SERVICES_MAP = {
     21: "FTP", 22: "SSH", 23: "Telnet", 25: "SMTP", 53: "DNS", 67: "DHCP", 68: "DHCP",
@@ -33,17 +34,18 @@ TOP_100_PORTS = [
 DEFAULT_PORTS = [21, 22, 23, 25, 53, 80, 110, 443, 3306, 8080]
 
 def print_branding_banner():
-    print("\033[94m+" + "-"*72 + "+")
-    print("| \033[97mPORT SENTRY ENGINE v2.5 - ADVANCED NETWORK AUDITING SUITE\033[94m              |")
-    print("+" + "-"*72 + "+")
-    print("| \033[97mDeveloper  : K. Trishul\033[94m                                                 |")
-    print("| \033[97mLinkedIn   : https://www.linkedin.com/in/trishul-konakalla-267b90315/\033[94m           |")
-    print("+" + "-"*72 + "+\033[0m\n")
+    line = "+" + "-" * 72 + "+"
+    print("\033[94m" + line)
+    for text in ("PORT SENTRY v2.6 - NETWORK SCANNING TOOL",
+                 "Developer  : K. Trishul",
+                 "LinkedIn   : https://www.linkedin.com/in/trishul-konakalla-267b90315/"):
+        print(f"| {text:<70} |")
+    print(line + "\033[0m\n")
 
 def grab_banner(target_ip, port):
     try:
         s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(1.0)
+        s.settimeout(3.0)
         s.connect((target_ip, port))
         if port in [80, 81, 8080, 8000]:
             s.sendall(b"HEAD / HTTP/1.1\r\n\r\n")
@@ -57,7 +59,7 @@ def grab_banner(target_ip, port):
                     if "Server:" in line:
                         return line.replace("Server:", "").strip()
             return banner.replace('\n', ' ').replace('\r', '')[:40]
-    except:
+    except OSError:
         pass
     return "Unknown Version"
 
@@ -70,7 +72,7 @@ def check_vulnerabilities(version_string):
         if key in version_lower:
             found_vulns.append(vuln)
     if found_vulns:
-        return f"\033[91m[CRITICAL] {', '.join(found_vulns)}\033[0m"
+        return f"\033[91m[POSSIBLE MATCH] {', '.join(found_vulns)}\033[0m"
     return "No matches found in standard signature database."
 
 def print_help():
@@ -81,15 +83,16 @@ def print_help():
     print("  portsentry -h | --help")
     print("\n\033[93mAvailable FLAGS & PROFILES:\033[0m")
     print(f"  {'--help, -h':<14} Launches this advanced core documentation interface window.")
-    print(f"  {'-sS':<14} Standard TCP Connect Port Scan (Queries 10 core default gates).")
-    print(f"  {'-V':<14} Active Port Scan paired with Deep Service Version Detection banner hooks.")
-    print(f"  {'-A':<14} Aggressive Scan (Combines Version Grabbing + CVE Vulnerability Lookup).")
-    print(f"  {'-sT100':<14} Industrial Deep Audit. Probes Top 100 high-risk security gateways.")
-    print(f"  {'--list':<14} List Network Assets. Auto-resolves Wi-Fi subnet and maps all active hosts.")
-    print("\n\033[93mPRACTICAL DEMO EXAMPLES:\033[0m")
-    print("  portsentry --list                    <── Zero input needed! Auto-scans local Wi-Fi")
-    print("  portsentry 45.33.32.156 -sT100       <── Run a top 100 audit on external target")
-    print("  portsentry scanme.nmap.org -A        <── Vulnerability lookup via domain resolution\n")
+    print(f"  {'-sT':<14} TCP connect scan of 10 common ports (default).")
+    print(f"  {'-V':<14} Scan and read service banners.")
+    print(f"  {'-A':<14} Banners plus a basic lookup for possible CVE matches.")
+    print(f"  {'-sT100':<14} Extended scan of 96 ports, with banners and lookup.")
+    print(f"  {'--list':<14} List IP and MAC addresses of devices that reply on your /24 network.")
+    print("\n\033[93mEXAMPLES:\033[0m")
+    print("  portsentry --list")
+    print("  portsentry 127.0.0.1 -V")
+    print("  portsentry scanme.nmap.org -A")
+    print("\nOnly scan systems you own or have permission to test.\n")
     sys.exit()
 
 def get_automated_subnet():
@@ -135,13 +138,40 @@ def run_local_discovery(subnet_target):
 
     print(f"\n[+] Mapping complete. Found {discovered_devices} active nodes on your Wi-Fi/Router network.")
 
-def spawn_sniffer_terminal():
+def spawn_sniffer_terminal(target_ip, wait_seconds=10):
+    """Open the sniffer in a new window and wait until it starts capturing."""
+    if os.name != "nt" or target_ip.startswith("127."):
+        print("[*] Packet window skipped (needs Windows and a non-loopback target).")
+        return
     script_dir = os.path.dirname(os.path.realpath(__file__))
-    ps_payload = f'Start-Process cmd -ArgumentList "/k python traffic_sniff.py" -WorkingDirectory "{script_dir}"'
+    ready_path = os.path.join(script_dir, "sniffer_ready.tmp")
     try:
-        subprocess.Popen(["powershell", "-WindowStyle", "Hidden", "-Command", ps_payload])
-    except Exception as e:
-        print(f"[\033[91m!\033[0m] Subsystem window linkage failed: {e}")
+        if os.path.exists(ready_path):
+            os.remove(ready_path)
+        subprocess.Popen(
+            [sys.executable, os.path.join(script_dir, "traffic_sniff.py"), target_ip],
+            creationflags=subprocess.CREATE_NEW_CONSOLE)
+    except OSError as e:
+        print(f"[!] Could not open the packet window: {e}")
+        return
+    deadline = time.time() + wait_seconds
+    while time.time() < deadline:
+        if os.path.exists(ready_path):
+            os.remove(ready_path)
+            return
+        time.sleep(0.1)
+    print("[!] Sniffer not ready; scanning anyway.")
+
+def is_open(target_ip, port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.settimeout(2.0)
+        return s.connect_ex((target_ip, port)) == 0
+
+def find_open_ports(target_ip, ports, workers=20):
+    """Check ports in parallel and return the open ones in port order."""
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = pool.map(lambda p: is_open(target_ip, p), ports)
+    return [port for port, opened in zip(ports, results) if opened]
 
 def main():
     if len(sys.argv) < 2 or sys.argv[1] in ["-h", "--help"]:
@@ -161,7 +191,9 @@ def main():
     if target_input in ["-h", "--help"]:
         print_help()
 
-    flag = sys.argv[2].strip() if len(sys.argv) > 2 else "-sS"
+    flag = sys.argv[2].strip() if len(sys.argv) > 2 else "-sT"
+    if flag == "-sS":  # old name, still accepted
+        flag = "-sT"
     
     if flag in ["-h", "--help"]:
         print_help()
@@ -175,9 +207,9 @@ def main():
         run_local_discovery(auto_subnet)
         sys.exit()
 
-    if flag not in ["-sS", "-V", "-A", "-sT100"]:
-        print(f"[!] Invalid flag option '{flag}'. Defaulting to standard scan (-sS).")
-        flag = "-sS"
+    if flag not in ["-sT", "-V", "-A", "-sT100"]:
+        print(f"[!] Invalid flag option '{flag}'. Defaulting to standard scan (-sT).")
+        flag = "-sT"
 
     target_ip = None
     is_ip = False
@@ -198,15 +230,7 @@ def main():
             print("\n\033[91m[!] Reconnaissance Error: Failed to map or resolve domain target.\033[0m")
             sys.exit()
 
-    try:
-        script_dir = os.path.dirname(os.path.realpath(__file__))
-        sync_path = os.path.join(script_dir, "current_target.tmp")
-        with open(sync_path, "w") as f:
-            f.write(target_ip)
-    except:
-        sys.exit()
-
-    spawn_sniffer_terminal()
+    spawn_sniffer_terminal(target_ip)
     print_branding_banner()
     
     scan_ports = TOP_100_PORTS if flag == "-sT100" else DEFAULT_PORTS
@@ -216,27 +240,25 @@ def main():
     print(f"{'PORT':<10}{'STATUS':<12}{'SERVICE':<15}{'VERSION / VULNERABILITY ANALYSIS'}")
     print("-" * 85)
 
-    for port in scan_ports:
-        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
-        s.settimeout(0.3)
-        result = s.connect_ex((target_ip, port))
-        s.close()
+    open_ports = find_open_ports(target_ip, scan_ports)
+    if not open_ports:
+        print("No open ports found in this list.")
+
+    for port in open_ports:
         service_name = SERVICES_MAP.get(port, "Unknown")
+        status = "\033[92mOPEN\033[0m  "
+        if flag == "-sT":
+            print(f"{port:<10}{status:<12}{service_name:<15}Scan complete")
+        elif flag == "-V":
+            version = grab_banner(target_ip, port)
+            print(f"{port:<10}{status:<12}{service_name:<15}{version}")
+        elif flag in ["-A", "-sT100"]:
+            version = grab_banner(target_ip, port)
+            vuln_analysis = check_vulnerabilities(version)
+            print(f"{port:<10}{status:<12}{service_name:<15}{version}")
+            print(f"          └──> \033[93m[VULN]\033[0m {vuln_analysis}")
 
-        if result == 0:
-            status = "\033[92mOPEN\033[0m"
-            if flag == "-sS":
-                print(f"{port:<10}{status:<12}{service_name:<15}Scan complete")
-            elif flag == "-V":
-                version = grab_banner(target_ip, port)
-                print(f"{port:<10}{status:<12}{service_name:<15}{version}")
-            elif flag in ["-A", "-sT100"]:
-                version = grab_banner(target_ip, port)
-                vuln_analysis = check_vulnerabilities(version)
-                print(f"{port:<10}{status:<12}{service_name:<15}{version}")
-                print(f"          └──> \033[93m[VULN]\033[0m {vuln_analysis}")
-
-    print("\n[+] Advanced system analysis completed successfully.")
+    print("\n[+] Scan complete.")
 
 if __name__ == "__main__":
     main()

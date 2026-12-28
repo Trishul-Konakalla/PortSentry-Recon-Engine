@@ -14,12 +14,13 @@ packet_count = 0
 unique_ports = set()
 
 def print_branding_banner():
-    print("\033[95m+" + "-"*72 + "+")
-    print("| \033[97mTRAFFIC SNIFF ENGINE v2.0 - LIVE PACKET STREAM ANALYSIS\033[95m                |")
-    print("+" + "-"*72 + "+")
-    print("| \033[97mDeveloper  : K. Trishul\033[95m                                                 |")
-    print("| \033[97mLinkedIn   : https://www.linkedin.com/in/trishul-k-085350302\033[95m           |")
-    print("+" + "-"*72 + "+\033[0m\n")
+    line = "+" + "-" * 72 + "+"
+    print("\033[95m" + line)
+    for text in ("TRAFFIC SNIFF v2.1 - LIVE PACKET VIEW",
+                 "Developer  : K. Trishul",
+                 "LinkedIn   : https://www.linkedin.com/in/trishul-konakalla-267b90315/"):
+        print(f"| {text:<70} |")
+    print(line + "\033[0m\n")
 
 def process_packet(packet):
     global tracked_ip, packet_count, unique_ports
@@ -67,68 +68,38 @@ def process_packet(packet):
         timestamp = datetime.now().strftime("%H:%M:%S.%f")[:-3]
         print(f"[{timestamp}] [{proto:<4}] {info}")
 
-def generate_custom_summary():
-    global tracked_ip, packet_count, unique_ports
-    print("\n" + "="*58)
-    print("      TRAFFIC SNIFF: INTELLIGENT THREAT PROFILE SUMMARY    ")
-    print("="*58)
-    print(f"[+] Targeted Node IP  : {tracked_ip}")
-    print(f"[+] Total Wire Packets : {packet_count} streams captured")
-    print(f"[+] Probed Gateways   : {sorted(list(unique_ports))}")
-    print("-" * 58)
-    print("\033[94m[*] AUTOMATED SECURITY ANALYSIS REPORT:\033[0m")
-    
-    if tracked_ip.startswith("192.168.") or tracked_ip in ["127.0.0.1", "localhost"]:
-        print("    ├──> [ZONE] INTERNAL LOCAL AREA NETWORK (LAN)")
-        print("    ├──> [OBSERVATION] Rapid loop connections detected on local hardware interfaces.")
-        print("    └──> [ADVISORY] Restrict port 3306 (MySQL) and 8080 (Spring) to localhost binds only.")
-    elif packet_count > 0:
-        print("    ├──> [ZONE] EXTERNAL WIDE AREA NETWORK (WAN / INTERNET)")
-        print("    ├──> [OBSERVATION] Clear structural handshakes tracked going outside local gateway.")
-        print("    └──> [ADVISORY] Public facing server active. Ensure SSH (22) uses secure cryptographic keys.")
-    else:
-        print("    ├──> [ZONE] UNREACHABLE OR HIGHLY SECURE ZONE")
-        print("    ├──> [OBSERVATION] High packet drops or absolute connection resets noticed.")
-        print("    └──> [ADVISORY] Host may be offline or protected by an active network firewall drop rule.")
-    print("="*58 + "\n")
+def print_summary():
+    print("\n" + "=" * 58)
+    print("SESSION SUMMARY")
+    print("=" * 58)
+    print(f"Target IP        : {tracked_ip}")
+    print(f"Packets captured : {packet_count}")
+    print(f"Target ports seen: {sorted(unique_ports)}")
+    print("=" * 58 + "\n")
 
 def main():
-    global tracked_ip, packet_count, unique_ports
+    global tracked_ip
     print_branding_banner()
-    
-    script_dir = os.path.dirname(os.path.realpath(__file__))
-    sync_path = os.path.join(script_dir, "current_target.tmp")
+    if len(sys.argv) < 2:
+        print("Usage: python traffic_sniff.py TARGET_IP")
+        return
+    tracked_ip = sys.argv[1]
+    ready_path = os.path.join(os.path.dirname(os.path.realpath(__file__)), "sniffer_ready.tmp")
 
-    print("[*] Extraction loop reading inter-process synchronization profile...")
-    while not os.path.exists(sync_path):
-        time.sleep(0.1)
-        
-    with open(sync_path, "r") as f:
-        target = f.read().strip()
-        
-    if target:
-        tracked_ip = target
-        packet_count = 0
-        unique_ports = set()
-        
-        print(f"\n[!] ALERT: Connected to Core Scanner Engine ────> Tracking: {tracked_ip}")
-        print(f"{'TIMESTAMP':<15} {'PROTO':<6} {'NETWORK TRAFFIC PATH'}")
-        print("-" * 75)
-        
-        sniff(filter="tcp or udp or icmp", prn=process_packet, timeout=35, store=False)
-        
-        print("\n---------------------------------------------------------------------------")
-        print("[+] ALERT: Network trace session ended successfully for this target.")
-        generate_custom_summary()
-        
-        try:
-            if os.path.exists(sync_path):
-                os.remove(sync_path)
-        except:
-            pass
-            
-    print("[*] Execution lifecycle finished. Closing engine in 10 seconds...")
-    time.sleep(10)
+    def signal_ready():
+        open(ready_path, "w").close()
+
+    print(f"[*] Tracking {tracked_ip} for 35 seconds")
+    print(f"{'TIMESTAMP':<15} {'PROTO':<6} NETWORK TRAFFIC PATH")
+    print("-" * 75)
+    try:
+        sniff(filter=f"host {tracked_ip}", prn=process_packet, timeout=35,
+              store=False, started_callback=signal_ready)
+    except (OSError, RuntimeError) as e:
+        print(f"[!] Capture failed: {e}. Check that Npcap is installed.")
+    else:
+        print_summary()
+    input("Press Enter to close...")
 
 if __name__ == "__main__":
     main()
