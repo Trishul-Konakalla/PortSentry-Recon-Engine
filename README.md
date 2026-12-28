@@ -30,7 +30,7 @@ pip install -r requirements.txt
 | `python Port_Sentry.py 127.0.0.1 -V` | Also read service banners |
 | `python Port_Sentry.py scanme.nmap.org -A` | Add the CVE lookup |
 | `python Port_Sentry.py scanme.nmap.org -sT100` | Scan 96 ports |
-| `python Port_Sentry.py --list` | List devices on your network (run as administrator) |
+| `python Port_Sentry.py --list` | List devices on your network (may need administrator rights) |
 
 ## Limitations
 - The packet window is skipped for loopback (`127.x.x.x`) targets.
